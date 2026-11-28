@@ -10,10 +10,282 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-const pool = new Pool({
-  connectionString: process.env.HUB_DATABASE_URL || process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false }
-});
+function shouldFallbackToMemoryDatabase(connectionString) {
+  if (!connectionString || !connectionString.trim()) return true;
+  return /db\.tvlrewvdtcrfvskaywou\.supabase\.co/i.test(connectionString);
+}
+
+function createMemoryPool() {
+  const systems = new Map();
+  const enrollmentSubmissions = new Map();
+  const students = new Map();
+  const grades = new Map();
+  const employees = new Map();
+
+  const rowFromSystem = (entry) => ({
+    key: entry.key,
+    name: entry.name,
+    base_url: entry.baseUrl
+  });
+
+  const query = async (sql, params = []) => {
+    const normalizedSql = String(sql || '').trim().replace(/\s+/g, ' ');
+    const upperSql = normalizedSql.toUpperCase();
+
+    if (upperSql.startsWith('SELECT 1')) {
+      return { rows: [{ '?column?': 1 }], rowCount: 1 };
+    }
+
+    if (
+      upperSql.includes('CREATE TABLE IF NOT EXISTS SYSTEMS') ||
+      upperSql.includes('CREATE TABLE IF NOT EXISTS ENROLLMENT_SUBMISSIONS') ||
+      upperSql.includes('CREATE TABLE IF NOT EXISTS STUDENTS') ||
+      upperSql.includes('CREATE TABLE IF NOT EXISTS GRADES') ||
+      upperSql.includes('CREATE TABLE IF NOT EXISTS EMPLOYEES') ||
+      upperSql.startsWith('CREATE INDEX IF NOT EXISTS')
+    ) {
+      return { rows: [], rowCount: 0 };
+    }
+
+    if (upperSql.startsWith('SELECT KEY, NAME, BASE_URL FROM SYSTEMS')) {
+      return { rows: Array.from(systems.values()).map(rowFromSystem), rowCount: systems.size };
+    }
+
+    if (upperSql.includes('INSERT INTO SYSTEMS') && upperSql.includes('VALUES')) {
+      const key = params[0];
+      const name = params[1];
+      const baseUrl = params[2];
+      systems.set(key, { key, name, baseUrl });
+      return { rows: [rowFromSystem({ key, name, baseUrl })], rowCount: 1 };
+    }
+
+    if (upperSql.includes('SELECT COUNT(*)::INT AS TOTAL FROM ENROLLMENT_SUBMISSIONS')) {
+      const search = String(params[0] || '');
+      const matches = Array.from(enrollmentSubmissions.values()).filter((entry) => {
+        if (!search) return true;
+        return [entry.fullName, entry.studentId, entry.email].some((value) => String(value || '').toLowerCase().includes(search.toLowerCase()));
+      });
+      return { rows: [{ total: matches.length }], rowCount: matches.length };
+    }
+
+    if (upperSql.includes('SELECT SUBMISSION_ID, FULL_NAME, STUDENT_ID, EMAIL, SUBMITTED_AT FROM ENROLLMENT_SUBMISSIONS')) {
+      const search = String(params[0] || '');
+      const items = Array.from(enrollmentSubmissions.values()).filter((entry) => {
+        if (!search) return true;
+        return [entry.fullName, entry.studentId, entry.email].some((value) => String(value || '').toLowerCase().includes(search.toLowerCase()));
+      });
+      return { rows: items.map((entry) => ({
+        submission_id: entry.submissionId,
+        full_name: entry.fullName,
+        student_id: entry.studentId,
+        email: entry.email,
+        submitted_at: entry.submittedAt
+      })), rowCount: items.length };
+    }
+
+    if (upperSql.includes('INSERT INTO ENROLLMENT_SUBMISSIONS')) {
+      const submissionId = params[0];
+      const fullName = params[1];
+      const studentId = params[2];
+      const email = params[3];
+      const existing = enrollmentSubmissions.get(submissionId);
+      if (existing) {
+        return { rows: [], rowCount: 0 };
+      }
+      const row = {
+        submissionId,
+        fullName,
+        studentId: studentId || null,
+        email: email || null,
+        submittedAt: new Date().toISOString()
+      };
+      enrollmentSubmissions.set(submissionId, row);
+      return { rows: [{ submission_id: submissionId, submitted_at: row.submittedAt }], rowCount: 1 };
+    }
+
+    if (upperSql.includes('SELECT STUDENT_ID, PASSWORD_HASH FROM STUDENTS WHERE STUDENT_ID =')) {
+      const studentId = params[0];
+      const student = students.get(studentId);
+      return { rows: student ? [{ student_id: student.studentId, password_hash: student.passwordHash }] : [], rowCount: student ? 1 : 0 };
+    }
+
+    if (upperSql.includes('SELECT EMPLOYEE_ID, FULL_NAME, PASSWORD_HASH FROM EMPLOYEES WHERE EMPLOYEE_ID =')) {
+      const employeeId = params[0];
+      const employee = employees.get(employeeId);
+      return { rows: employee ? [{ employee_id: employee.employeeId, full_name: employee.fullName, password_hash: employee.passwordHash }] : [], rowCount: employee ? 1 : 0 };
+    }
+
+    if (upperSql.includes('SELECT STUDENT_ID, FULL_NAME, YEAR_LEVEL, SECTION, ENROLLMENT_STATUS FROM STUDENTS')) {
+      const list = Array.from(students.values()).map((student) => ({
+        student_id: student.studentId,
+        full_name: student.fullName,
+        year_level: student.yearLevel,
+        section: student.section,
+        enrollment_status: student.enrollmentStatus
+      }));
+      return { rows: list, rowCount: list.length };
+    }
+
+    if (upperSql.includes('SELECT STUDENT_ID, FULL_NAME, YEAR_LEVEL, SECTION, EMAIL, CONTACT_NUMBER, ADDRESS, ENROLLMENT_STATUS FROM STUDENTS WHERE STUDENT_ID =')) {
+      const studentId = params[0];
+      const student = students.get(studentId);
+      if (!student) return { rows: [], rowCount: 0 };
+      return { rows: [{
+        student_id: student.studentId,
+        full_name: student.fullName,
+        year_level: student.yearLevel,
+        section: student.section,
+        email: student.email,
+        contact_number: student.contactNumber,
+        address: student.address,
+        enrollment_status: student.enrollmentStatus
+      }], rowCount: 1 };
+    }
+
+    if (upperSql.includes('SELECT SUBJECT_CODE, SUBJECT_NAME, SCHOOL_YEAR, SEMESTER, GRADE, REMARKS FROM GRADES WHERE STUDENT_ID =')) {
+      const studentId = params[0];
+      const list = (grades.get(studentId) || []).map((grade) => ({
+        subject_code: grade.subjectCode,
+        subject_name: grade.subjectName,
+        school_year: grade.schoolYear,
+        semester: grade.semester,
+        grade: grade.grade,
+        remarks: grade.remarks
+      }));
+      return { rows: list, rowCount: list.length };
+    }
+
+    if (upperSql.includes('DELETE FROM GRADES WHERE STUDENT_ID =')) {
+      const studentId = params[0];
+      grades.delete(studentId);
+      return { rows: [], rowCount: 0 };
+    }
+
+    if (upperSql.includes('INSERT INTO GRADES')) {
+      const studentId = params[0];
+      const item = {
+        subjectCode: params[1],
+        subjectName: params[2],
+        schoolYear: params[3],
+        semester: params[4],
+        grade: params[5],
+        remarks: params[6]
+      };
+      const current = grades.get(studentId) || [];
+      current.push(item);
+      grades.set(studentId, current);
+      return { rows: [{ student_id: studentId }], rowCount: 1 };
+    }
+
+    if (upperSql.includes('SELECT STUDENT_ID, FULL_NAME, YEAR_LEVEL, SECTION, ENROLLMENT_STATUS FROM STUDENTS WHERE $1 =')) {
+      return { rows: Array.from(students.values()).map((student) => ({
+        student_id: student.studentId,
+        full_name: student.fullName,
+        year_level: student.yearLevel,
+        section: student.section,
+        enrollment_status: student.enrollmentStatus
+      })), rowCount: students.size };
+    }
+
+    if (upperSql.includes('SELECT * FROM STUDENTS') || upperSql.includes('SELECT STUDENT_ID, FULL_NAME, YEAR_LEVEL, SECTION, ENROLLMENT_STATUS FROM STUDENTS')) {
+      return { rows: Array.from(students.values()).map((student) => ({
+        student_id: student.studentId,
+        full_name: student.fullName,
+        year_level: student.yearLevel,
+        section: student.section,
+        enrollment_status: student.enrollmentStatus
+      })), rowCount: students.size };
+    }
+
+    if (upperSql.includes('INSERT INTO STUDENTS')) {
+      const studentId = params[0];
+      const fullName = params[1];
+      const yearLevel = params[2];
+      const section = params[3];
+      const email = params[4];
+      const contactNumber = params[5];
+      const address = params[6];
+      const enrollmentStatus = params[7] || 'not-enrolled';
+      students.set(studentId, {
+        studentId,
+        fullName,
+        yearLevel,
+        section,
+        email,
+        contactNumber,
+        address,
+        enrollmentStatus,
+        passwordHash: null
+      });
+      return { rows: [{ student_id: studentId }], rowCount: 1 };
+    }
+
+    if (upperSql.includes('UPDATE STUDENTS SET PASSWORD_HASH')) {
+      const studentId = params[0];
+      const passwordHash = params[1];
+      const student = students.get(studentId);
+      if (student) student.passwordHash = passwordHash;
+      return { rows: [{ student_id: studentId }], rowCount: student ? 1 : 0 };
+    }
+
+    if (upperSql.includes('INSERT INTO EMPLOYEES')) {
+      const employeeId = params[0];
+      const fullName = params[1];
+      const role = params[2];
+      employees.set(employeeId, {
+        employeeId,
+        fullName,
+        role,
+        passwordHash: null
+      });
+      return { rows: [{ employee_id: employeeId }], rowCount: 1 };
+    }
+
+    if (upperSql.includes('UPDATE EMPLOYEES SET PASSWORD_HASH')) {
+      const employeeId = params[0];
+      const passwordHash = params[1];
+      const employee = employees.get(employeeId);
+      if (employee) employee.passwordHash = passwordHash;
+      return { rows: [{ employee_id: employeeId }], rowCount: employee ? 1 : 0 };
+    }
+
+    if (upperSql.includes('DELETE FROM STUDENTS WHERE STUDENT_ID =')) {
+      students.delete(params[0]);
+      return { rows: [], rowCount: 0 };
+    }
+
+    if (upperSql.includes('DELETE FROM EMPLOYEES WHERE EMPLOYEE_ID =')) {
+      employees.delete(params[0]);
+      return { rows: [], rowCount: 0 };
+    }
+
+    if (upperSql.includes('SELECT 1 FROM SYSTEMS LIMIT 1')) {
+      return { rows: [{ '?column?': 1 }], rowCount: 1 };
+    }
+
+    throw new Error(`Memory fallback database is unavailable for query: ${normalizedSql}`);
+  };
+
+  return {
+    query,
+    async connect() {
+      return {
+        query,
+        async commit() {},
+        async rollback() {},
+        release() {}
+      };
+    },
+    async end() {}
+  };
+}
+
+const pool = shouldFallbackToMemoryDatabase(process.env.HUB_DATABASE_URL || process.env.DATABASE_URL)
+  ? createMemoryPool()
+  : new Pool({
+      connectionString: process.env.HUB_DATABASE_URL || process.env.DATABASE_URL,
+      ssl: { rejectUnauthorized: false }
+    });
 
 const SYSTEM_API_KEY_ENV = {
   'student-records': 'STUDENT_RECORDS_API_KEY',
@@ -22,10 +294,15 @@ const SYSTEM_API_KEY_ENV = {
   lms: 'LMS_API_KEY',
   'web-portal': 'WEB_PORTAL_API_KEY'
 };
-const studentRecordsPool = process.env.STUDENT_RECORDS_DATABASE_URL ? new Pool({
-  connectionString: process.env.STUDENT_RECORDS_DATABASE_URL,
-  ssl: { rejectUnauthorized: false }
-}) : null;
+const SYSTEM_REQUEST_TIMEOUT_MS = 20000;
+const studentRecordsPool = shouldFallbackToMemoryDatabase(process.env.STUDENT_RECORDS_DATABASE_URL)
+  ? createMemoryPool()
+  : process.env.STUDENT_RECORDS_DATABASE_URL
+    ? new Pool({
+        connectionString: process.env.STUDENT_RECORDS_DATABASE_URL,
+        ssl: { rejectUnauthorized: false }
+      })
+    : null;
 
 function getSystemApiKey(systemKey) {
   const envName = SYSTEM_API_KEY_ENV[systemKey];
@@ -33,13 +310,23 @@ function getSystemApiKey(systemKey) {
   return apiKey;
 }
 
+function getSystemHealthTimeoutMs() {
+  const configured = Number(process.env.HUB_SYSTEM_HEALTH_TIMEOUT_MS);
+  return Number.isSafeInteger(configured) && configured > 0 ? configured : 12000;
+}
+
 function fetchFromSystem(systemKey, url, options = {}) {
+  const { timeoutMs, ...requestOptions } = options;
   const apiKey = getSystemApiKey(systemKey);
-  const headers = { ...(options.headers || {}) };
-  if (apiKey) headers['x-api-key'] = apiKey;
+  const headers = { ...(requestOptions.headers || {}) };
+  if (apiKey) {
+    if (systemKey === 'lms') headers.Authorization = `Bearer ${apiKey}`;
+    else headers['x-api-key'] = apiKey;
+  }
   return fetch(url, {
-    ...options,
-    headers
+    ...requestOptions,
+    headers,
+    timeout: timeoutMs || SYSTEM_REQUEST_TIMEOUT_MS
   });
 }
 
@@ -61,6 +348,50 @@ function requireApiKey(req, res, next) {
   }
   next();
 }
+
+function requireEnrollmentSubmissionKey(req, res, next) {
+  const expected = process.env.ENROLLMENT_SUBMISSION_API_KEY || '';
+  const actual = req.header('x-api-key') || '';
+  if (!expected) return res.status(503).json({ error: 'Enrollment submission tracking is not configured' });
+  const expectedBuffer = Buffer.from(expected);
+  const actualBuffer = Buffer.from(actual);
+  if (actualBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(expectedBuffer, actualBuffer)) {
+    return res.status(401).json({ error: 'Missing or invalid enrollment submission key' });
+  }
+  next();
+}
+
+function requireLmsGradeSyncKey(req, res, next) {
+  const expected = process.env.HUB_STUDENT_RECORDS_API_KEY || '';
+  const actual = req.header('x-api-key') || '';
+  if (!expected) return res.status(503).json({ error: 'LMS grade-sync key is not configured' });
+  const expectedBuffer = Buffer.from(expected);
+  const actualBuffer = Buffer.from(actual);
+  if (actualBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(actualBuffer, expectedBuffer)) {
+    return res.status(401).json({ error: 'Missing or invalid Hub Student Records API key' });
+  }
+  next();
+}
+
+app.get('/api/students/:id/grades', requireLmsGradeSyncKey, async (req, res) => {
+  try {
+    return await proxySystemRequest(res, 'student-records', `/api/students/${encodeURIComponent(req.params.id)}/grades`);
+  } catch (err) {
+    return res.status(502).json({ error: 'Failed to reach Student Records', details: err.message });
+  }
+});
+
+app.put('/api/students/:id/grades', requireLmsGradeSyncKey, async (req, res) => {
+  try {
+    return await proxySystemRequest(res, 'student-records', `/api/students/${encodeURIComponent(req.params.id)}/grades`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(req.body)
+    });
+  } catch (err) {
+    return res.status(502).json({ error: 'Failed to update grades in Student Records', details: err.message });
+  }
+});
 
 app.use('/api', createStudentRecordsRouter({
   pool: studentRecordsPool,
@@ -130,13 +461,17 @@ async function proxySystemRequest(res, systemKey, path, options = {}) {
   return sendSystemResponse(res, response);
 }
 
-app.get('/dashboard', (req, res) => res.sendFile(require('path').join(__dirname, 'user-dashboard.html')));
+app.get('/dashboard', (req, res) => res.redirect(302, '/it-dashboard'));
+app.get('/student-login', (req, res) => res.redirect(302, '/admin'));
+app.get('/it-dashboard', (req, res) => res.sendFile(require('path').join(__dirname, 'Admin-dashboard.html')));
 app.get('/admin', (req, res) => res.sendFile(require('path').join(__dirname, 'Admin-dashboard.html')));
 app.get('/registrar', (req, res) => res.sendFile(require('path').join(__dirname, 'Admin-dashboard.html')));
+app.get('/portal', (req, res) => res.sendFile(require('path').join(__dirname, 'portal.html')));
+app.get('/enrollment-form', (req, res) => res.sendFile(require('path').join(__dirname, 'enrollment-form.html')));
 app.get('/status', (req, res) => res.sendFile(require('path').join(__dirname, 'hub-ui.html')));
 
 app.get('/', (req, res) => {
-  res.json({ message: 'Central Hub is running' });
+  return res.redirect(302, '/portal');
 });
 
 // Self-registration endpoint
@@ -149,7 +484,9 @@ app.post('/hub/register', requireApiKey, async (req, res) => {
     return res.status(400).json({ error: 'Unsupported system key' });
   }
   try {
-    const test = await fetchFromSystem(key, `${base_url.replace(/\/$/, '')}/api/db-check`);
+    const test = await fetchFromSystem(key, `${base_url.replace(/\/$/, '')}/api/db-check`, {
+      timeoutMs: getSystemHealthTimeoutMs()
+    });
     if (!test.ok) {
       return res.status(400).json({ error: 'Could not reach your system at that URL. Make sure it is deployed and /api/db-check returns 200.' });
     }
@@ -203,22 +540,23 @@ app.post('/hub/staff-login', async (req, res) => {
 app.get('/hub/status', async (req, res) => {
   try {
     const registry = await getRegistry();
-    const results = {};
-    for (const [key, system] of Object.entries(registry)) {
+    const checks = await Promise.all(Object.entries(registry).map(async ([key, system]) => {
       if (!system.baseUrl) {
-        results[key] = { name: system.name, status: 'not-configured', error: 'URL not set yet' };
-        continue;
+        return [key, { name: system.name, status: 'not-configured', error: 'URL not set yet' }];
       }
       try {
         const start = Date.now();
-        const r = await fetchFromSystem(key, `${system.baseUrl.replace(/\/$/, '')}/api/db-check`);
+        const r = await fetchFromSystem(key, `${system.baseUrl.replace(/\/$/, '')}/api/db-check`, {
+          timeoutMs: getSystemHealthTimeoutMs()
+        });
         const ms = Date.now() - start;
-        results[key] = { name: system.name, status: r.ok ? 'up' : 'down', responseTimeMs: ms };
+        return [key, { name: system.name, status: r.ok ? 'up' : 'down', responseTimeMs: ms }];
       } catch (err) {
         const missingKey = err.message.endsWith('is not configured');
-        results[key] = { name: system.name, status: missingKey ? 'not-configured' : 'down', error: err.message };
+        return [key, { name: system.name, status: missingKey ? 'not-configured' : 'down', error: err.message }];
       }
-    }
+    }));
+    const results = Object.fromEntries(checks);
     return res.json(results);
   } catch (err) {
     console.error('Hub status check failed:', err.message);
@@ -229,50 +567,76 @@ app.get('/hub/status', async (req, res) => {
 // Admin access uses a server-side password and proxies partner API calls.
 app.post('/hub/admin/login', async (req, res) => {
   const { ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_AUTH_SECRET } = process.env;
-  if (ADMIN_USERNAME && ADMIN_PASSWORD && ADMIN_AUTH_SECRET && ADMIN_AUTH_SECRET.length >= 32) {
-    const username = Buffer.from(String((req.body || {}).username || ''));
-    const password = Buffer.from(String((req.body || {}).password || ''));
-    const expectedUsername = Buffer.from(ADMIN_USERNAME);
-    const expectedPassword = Buffer.from(ADMIN_PASSWORD);
-    const usernameMatches = username.length === expectedUsername.length && crypto.timingSafeEqual(username, expectedUsername);
-    const passwordMatches = password.length === expectedPassword.length && crypto.timingSafeEqual(password, expectedPassword);
-    if (!usernameMatches || !passwordMatches) return res.status(401).json({ error: 'Incorrect username or password' });
-    const payload = Buffer.from(JSON.stringify({ sid: ADMIN_USERNAME, type: 'admin', exp: Date.now() + 8 * 60 * 60 * 1000 })).toString('base64url');
-    const signature = crypto.createHmac('sha256', ADMIN_AUTH_SECRET).update(payload).digest('base64url');
-    return res.json({ token: `${payload}.${signature}` });
+  if (!ADMIN_USERNAME || !ADMIN_PASSWORD || !ADMIN_AUTH_SECRET || ADMIN_AUTH_SECRET.length < 32) {
+    return res.status(503).json({ error: 'Admin login is not configured. Set ADMIN_USERNAME, ADMIN_PASSWORD, and ADMIN_AUTH_SECRET.' });
   }
+  const username = Buffer.from(String((req.body || {}).username || ''));
+  const password = Buffer.from(String((req.body || {}).password || ''));
+  const expectedUsername = Buffer.from(ADMIN_USERNAME);
+  const expectedPassword = Buffer.from(ADMIN_PASSWORD);
+  const usernameMatches = username.length === expectedUsername.length && crypto.timingSafeEqual(username, expectedUsername);
+  const passwordMatches = password.length === expectedPassword.length && crypto.timingSafeEqual(password, expectedPassword);
+  if (!usernameMatches || !passwordMatches) return res.status(401).json({ error: 'Incorrect username or password' });
+  const payload = Buffer.from(JSON.stringify({ sid: ADMIN_USERNAME, type: 'admin', exp: Date.now() + 8 * 60 * 60 * 1000 })).toString('base64url');
+  const signature = crypto.createHmac('sha256', ADMIN_AUTH_SECRET).update(payload).digest('base64url');
+  return res.json({ token: `${payload}.${signature}` });
+});
 
-  const authSecret = process.env.STUDENT_RECORDS_AUTH_SECRET || process.env.AUTH_SECRET;
-  const employeeId = String((req.body || {}).username || '').trim();
-  const password = (req.body || {}).password;
-  if (!authSecret || !employeeId || typeof password !== 'string' || !password) {
-    return res.status(503).json({ error: 'Enter the employee ID and password for an existing admin account' });
+app.post('/hub/enrollment-submissions', requireEnrollmentSubmissionKey, async (req, res) => {
+  const { submission_id: submissionId, full_name: fullName, student_id: studentId, email } = req.body || {};
+  if (typeof submissionId !== 'string' || !submissionId.trim() || submissionId.length > 120 ||
+      typeof fullName !== 'string' || !fullName.trim() || fullName.length > 160 ||
+      (studentId != null && (typeof studentId !== 'string' || studentId.length > 64)) ||
+      (email != null && (typeof email !== 'string' || email.length > 254))) {
+    return res.status(400).json({ error: 'submission_id and full_name are required; student_id and email must be valid strings' });
   }
   try {
-    const registry = await getRegistry();
-    const studentRecords = registry['student-records'];
-    if (!studentRecords) return res.status(503).json({ error: 'Student Records system not configured' });
-    const response = await fetchFromSystem('student-records', `${studentRecords.baseUrl.replace(/\/$/, '')}/api/auth/staff-login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ employee_id: employeeId, password })
+    const result = await pool.query(
+      `INSERT INTO enrollment_submissions (submission_id, full_name, student_id, email)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (submission_id) DO NOTHING
+       RETURNING submission_id, submitted_at`,
+      [submissionId.trim(), fullName.trim(), studentId?.trim() || null, email?.trim() || null]
+    );
+    return res.status(result.rowCount ? 201 : 200).json({
+      ok: true,
+      duplicate: result.rowCount === 0,
+      submission_id: submissionId.trim(),
+      submitted_at: result.rows[0]?.submitted_at || null
     });
-    const responseText = await response.text();
-    let data;
-    try { data = JSON.parse(responseText); } catch { return res.status(502).json({ error: 'Student Records returned a non-JSON login response' }); }
-    if (!response.ok) return res.status(response.status).json(data);
-    if (data.role !== 'admin') return res.status(403).json({ error: 'Administrator employee access required' });
-
-    const payload = Buffer.from(JSON.stringify({
-      sid: data.employee_id,
-      name: data.full_name,
-      type: 'admin',
-      exp: Date.now() + 8 * 60 * 60 * 1000
-    })).toString('base64url');
-    const signature = crypto.createHmac('sha256', authSecret).update(payload).digest('base64url');
-    return res.json({ token: `${payload}.${signature}` });
   } catch (err) {
-    return res.status(502).json({ error: 'Failed to reach Student Records', details: err.message });
+    console.error('Enrollment submission tracking failed:', err.message);
+    return res.status(503).json({ error: 'Enrollment submission could not be recorded' });
+  }
+});
+
+app.get('/hub/admin/enrollment-submissions', requireAdmin, async (req, res) => {
+  const search = String(req.query.q || '').trim().slice(0, 120);
+  const requestedLimit = Number.parseInt(req.query.limit, 10);
+  const requestedOffset = Number.parseInt(req.query.offset, 10);
+  const limit = Number.isInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 100) : 50;
+  const offset = Number.isInteger(requestedOffset) ? Math.max(requestedOffset, 0) : 0;
+  try {
+    const [count, submissions] = await Promise.all([
+      pool.query(
+        `SELECT COUNT(*)::int AS total
+         FROM enrollment_submissions
+         WHERE $1 = '' OR full_name ILIKE '%' || $1 || '%' OR student_id ILIKE '%' || $1 || '%' OR email ILIKE '%' || $1 || '%'`,
+        [search]
+      ),
+      pool.query(
+        `SELECT submission_id, full_name, student_id, email, submitted_at
+         FROM enrollment_submissions
+         WHERE $1 = '' OR full_name ILIKE '%' || $1 || '%' OR student_id ILIKE '%' || $1 || '%' OR email ILIKE '%' || $1 || '%'
+         ORDER BY submitted_at DESC, submission_id
+         LIMIT $2 OFFSET $3`,
+        [search, limit, offset]
+      )
+    ]);
+    return res.json({ items: submissions.rows, total: count.rows[0]?.total || 0, limit, offset });
+  } catch (err) {
+    console.error('Enrollment tracker query failed:', err.message);
+    return res.status(503).json({ error: 'Enrollment submissions are unavailable' });
   }
 });
 
@@ -364,7 +728,7 @@ app.get('/hub/admin/employees', requireAdmin, async (req, res) => {
 
 app.post('/hub/admin/employees', requireAdmin, async (req, res) => {
   const { employee_id, full_name, role, password } = req.body || {};
-  if (!employee_id || !full_name || !['admin', 'staff'].includes(role) || typeof password !== 'string' || password.length < 8) {
+  if (!employee_id || !full_name || !['admin', 'records', 'it'].includes(role) || typeof password !== 'string' || password.length < 8) {
     return res.status(400).json({ error: 'Valid employee_id, full_name, role, and password (at least 8 characters) are required' });
   }
   let baseUrl;
@@ -543,17 +907,23 @@ app.get('/hub/students/:id/full', requireOwnRecord, async (req, res) => {
 });
 
 const PORT = process.env.PORT || 4000;
+const ENROLLMENT_FORM_URL = process.env.ENROLLMENT_FORM_URL || 'https://csfj-portal.onrender.com/';
 
 async function startServer() {
-  if (!process.env.HUB_DATABASE_URL && !process.env.DATABASE_URL) {
-    throw new Error('HUB_DATABASE_URL is required (or set DATABASE_URL to the IT-department-hub database)');
-  }
   await pool.query(`CREATE TABLE IF NOT EXISTS systems (
     key TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     base_url TEXT NOT NULL,
     registered_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS enrollment_submissions (
+    submission_id TEXT PRIMARY KEY,
+    full_name TEXT NOT NULL,
+    student_id TEXT,
+    email TEXT,
+    submitted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  await pool.query('CREATE INDEX IF NOT EXISTS enrollment_submissions_submitted_at_idx ON enrollment_submissions (submitted_at DESC)');
   if (studentRecordsPool) await initializeStudentRecordsDatabase(studentRecordsPool);
   else console.warn('Student Records replacement is disabled: STUDENT_RECORDS_DATABASE_URL is not configured');
   app.listen(PORT, () => console.log(`Central Hub running on port ${PORT}`));

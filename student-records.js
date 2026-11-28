@@ -31,7 +31,7 @@ async function initializeStudentRecordsDatabase(pool) {
   await pool.query(`CREATE TABLE IF NOT EXISTS employees (
     employee_id TEXT PRIMARY KEY,
     full_name TEXT NOT NULL,
-    role TEXT NOT NULL CHECK (role IN ('admin', 'staff')),
+    role TEXT NOT NULL CHECK (role IN ('admin', 'records', 'it')),
     password_hash TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
@@ -262,7 +262,7 @@ function createStudentRecordsRouter({ pool, getApiKey, getAuthSecret }) {
   router.post('/employees', async (req, res) => {
     if (!pool) return res.status(503).json({ error: 'Student Records database is not configured' });
     const { employee_id: employeeId, full_name: fullName, role } = req.body || {};
-    if (!employeeId || !fullName || !['admin', 'staff'].includes(role)) {
+    if (!employeeId || !fullName || !['admin', 'records', 'it'].includes(role)) {
       return res.status(400).json({ error: 'Employee ID, full name, and valid role are required' });
     }
     try {

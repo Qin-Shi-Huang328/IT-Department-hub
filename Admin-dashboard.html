@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -23,28 +23,79 @@
   --danger: #a13d3d;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: Georgia, 'Times New Roman', serif; background: var(--navy); color: var(--cream); min-height: 100vh; }
+body {
+  font-family: Georgia, 'Times New Roman', serif;
+  background: #071b2d;
+  color: var(--cream);
+  min-height: 100vh;
+}
 
 #loginScreen { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
 .login-box {
-  background: var(--navy-light); border: 1px solid var(--gold);
-  border-top: 4px solid var(--gold); border-radius: 6px;
-  padding: 36px 40px; width: 100%; max-width: 400px;
+  background: rgba(18, 35, 61, 0.96);
+  border: 1px solid var(--gold);
+  border-top: 4px solid var(--gold);
+  border-radius: 6px;
+  padding: 32px 34px 28px;
+  width: 100%;
+  max-width: 560px;
+  box-shadow: 0 0 0 1px rgba(201, 162, 39, 0.15);
 }
-.login-box h1 { color: var(--gold-light); font-size: 22px; letter-spacing: 1px; margin-bottom: 4px; }
-.login-box p { color: var(--text-muted); font-size: 12px; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 28px; }
-.login-field { margin-bottom: 16px; }
-.login-field label { display: block; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+.login-box h1 {
+  color: var(--gold-light);
+  font-size: clamp(2.2rem, 3vw, 3rem);
+  letter-spacing: 0.01em;
+  margin-bottom: 8px;
+  text-align: center;
+  font-weight: 700;
+}
+.login-box p {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-bottom: 28px;
+  text-align: center;
+  line-height: 1.5;
+}
+.login-field { margin-bottom: 18px; }
+.login-field label {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  margin-bottom: 10px;
+  font-weight: 700;
+}
 .login-field input {
-  width: 100%; padding: 10px 12px;
-  background: var(--navy); border: 1px solid var(--navy-lighter);
-  color: var(--cream); font-family: inherit; font-size: 14px; border-radius: 4px;
+  width: 100%;
+  padding: 16px 14px;
+  background: rgba(7, 20, 35, 0.95);
+  border: 1px solid rgba(255,255,255,0.08);
+  color: var(--cream);
+  font-family: inherit;
+  font-size: 1.1rem;
+  border-radius: 4px;
+  min-height: 52px;
+}
+.login-field input::placeholder {
+  color: rgba(202, 214, 228, 0.7);
 }
 .login-field input:focus { outline: none; border-color: var(--gold); }
 .login-btn {
-  width: 100%; padding: 11px; background: var(--gold); color: var(--navy);
-  border: none; border-radius: 4px; font-family: inherit; font-size: 14px;
-  font-weight: bold; cursor: pointer; letter-spacing: 0.5px; margin-top: 8px;
+  width: 100%;
+  padding: 18px 14px;
+  background: var(--gold);
+  color: var(--navy);
+  border: none;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: bold;
+  cursor: pointer;
+  letter-spacing: 0.02em;
+  margin-top: 12px;
 }
 .login-btn:hover { background: var(--gold-light); }
 .login-error {
@@ -72,6 +123,7 @@ header {
   color: var(--text-muted); padding: 6px 14px; border-radius: 4px;
   font-family: inherit; font-size: 12px; cursor: pointer; letter-spacing: 0.5px;
 }
+.logout-btn.dashboard-link { display: inline-block; text-decoration: none; }
 .logout-btn:hover { border-color: var(--down-red); color: var(--down-red); }
 
 /* Tabs */
@@ -245,8 +297,8 @@ footer {
     <h1>Admin Hub</h1>
     <p>Group 3 &middot; Administrator Access Only</p>
     <div class="login-field">
-      <label>Administrator Employee ID</label>
-      <input type="text" id="loginUser" placeholder="Enter admin employee ID" autocomplete="username">
+      <label>Username</label>
+      <input type="text" id="loginUser" placeholder="Enter username" autocomplete="username">
     </div>
     <div class="login-field">
       <label>Password</label>
@@ -266,13 +318,15 @@ footer {
     </div>
     <div class="header-right">
       <span class="admin-badge">&#128274; Admin</span>
+      <a class="logout-btn dashboard-link" href="/portal">Portal</a>
       <button class="logout-btn" onclick="doLogout()">Sign Out</button>
     </div>
   </header>
 
   <div class="main-tabs">
     <button class="main-tab active" id="tabStudents" onclick="switchTab('students')">Students</button>
-    <button class="main-tab" id="tabEmployees" onclick="switchTab('employees')">Employees</button>
+    <button class="main-tab" id="tabEnrollmentSubmissions" onclick="switchTab('submissions')">Enrollment Tracker</button>
+<button class="main-tab" id="tabEmployees" onclick="showEmployees()">Employees</button>
   </div>
 
   <main>
@@ -324,45 +378,47 @@ footer {
       </div>
     </div>
 
-    <!-- EMPLOYEES TAB -->
-    <div id="employeesTab" style="display:none;">
-      <div class="stats-row">
-        <div class="stat-card">
-          <div class="stat-label">Total Employees</div>
-          <div class="stat-value" id="statEmpTotal">—</div>
-          <div class="stat-sub">registered in the system</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Admins</div>
-          <div class="stat-value" id="statEmpAdmin">—</div>
-          <div class="stat-sub">admin role</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Staff</div>
-          <div class="stat-value" id="statEmpStaff">—</div>
-          <div class="stat-sub">staff role</div>
-        </div>
-      </div>
-
+    <div id="enrollmentSubmissionsTab" style="display:none;">
       <div class="section-card">
         <div class="section-header">
-          <h2>Employee Records</h2>
+          <h2>Enrollment Form Submissions</h2>
           <div class="toolbar">
-            <input type="text" class="search-input" id="empSearchInput" placeholder="Search by name or employee ID…">
-            <button class="add-btn" onclick="openAddEmployee()">+ Add Employee</button>
+            <input type="text" class="search-input" id="submissionSearchInput" placeholder="Search name, student number, or email…">
+            <button class="view-btn" type="button" onclick="loadEnrollmentSubmissions()">Refresh</button>
           </div>
         </div>
+        <p class="stat-sub" id="submissionCount">No submissions loaded.</p>
         <table class="data-table">
           <thead>
-            <tr><th>Employee ID</th><th>Full Name</th><th>Role</th><th>Password Set</th><th>Action</th></tr>
+            <tr><th>Submitted</th><th>Applicant</th><th>Student No.</th><th>Email</th></tr>
           </thead>
-          <tbody id="employeeBody">
-            <tr class="empty-row"><td colspan="5">Loading employees…</td></tr>
+          <tbody id="submissionBody">
+            <tr class="empty-row"><td colspan="4">Open Enrollment Tracker to load submissions.</td></tr>
           </tbody>
         </table>
+        <div class="pagination" id="submissionPagination"></div>
       </div>
     </div>
+
   </main>
+<section id="employeesPanel" style="display:none;padding:24px 0">
+  <h2 style="margin-bottom:12px">Employees</h2>
+  <form id="empForm" style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:10px;align-items:end">
+    <label>Employee ID<input id="empId" required></label>
+    <label>Full name<input id="empName" required></label>
+    <label>Role
+      <select id="empRole">
+        <option value="records">Records staff</option>
+        <option value="it">IT staff</option>
+        <option value="admin">Admin</option>
+      </select>
+    </label>
+    <label>Password (8+ characters)<input id="empPass" type="password" minlength="8" required></label>
+    <button type="submit" class="btn-primary">Add employee</button>
+  </form>
+  <div id="empMsg" style="margin-top:12px;font-size:13px"></div>
+  <div id="empList" style="margin-top:12px"></div>
+</section>
 
   <footer>Admin Hub — Group 3 &middot; Confidential &middot; Authorized Access Only</footer>
 </div>
@@ -408,57 +464,6 @@ footer {
   </div>
 </div>
 
-<!-- Add/Reset Employee Modal -->
-<div class="modal-backdrop" id="empModal">
-  <div class="modal">
-    <h2 id="empModalTitle">Add Employee</h2>
-    <div class="modal-sub" id="empModalSub">Fill in the details below.</div>
-    <div id="empModalBody">
-      <div class="modal-field">
-        <label>Employee ID</label>
-        <input type="text" id="empId" placeholder="e.g. EMP-002">
-      </div>
-      <div class="modal-field">
-        <label>Full Name</label>
-        <input type="text" id="empName" placeholder="e.g. Juan Dela Cruz">
-      </div>
-      <div class="modal-field">
-        <label>Role</label>
-        <select id="empRole">
-          <option value="staff">Staff</option>
-          <option value="admin">Admin</option>
-        </select>
-      </div>
-      <div class="modal-field">
-        <label>Password</label>
-        <input type="password" id="empPassword" placeholder="At least 8 characters">
-      </div>
-      <div class="form-error" id="empFormError"></div>
-    </div>
-    <div class="modal-footer">
-      <button class="close-btn" onclick="closeEmpModal()">Cancel</button>
-      <button class="save-btn" id="empSaveBtn" onclick="saveEmployee()">Save</button>
-    </div>
-  </div>
-</div>
-
-<!-- Reset Password Modal -->
-<div class="modal-backdrop" id="resetModal">
-  <div class="modal">
-    <h2>Reset Password</h2>
-    <div class="modal-sub" id="resetModalSub"></div>
-    <div class="modal-field">
-      <label>New Password</label>
-      <input type="password" id="resetPassword" placeholder="At least 8 characters">
-    </div>
-    <div class="form-error" id="resetFormError"></div>
-    <div class="modal-footer">
-      <button class="close-btn" onclick="closeResetModal()">Cancel</button>
-      <button class="save-btn" onclick="doResetPassword()">Reset Password</button>
-    </div>
-  </div>
-</div>
-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 const API_BASE = window.location.protocol === 'file:' ? 'https://it-department-hub.onrender.com' : window.location.origin;
@@ -469,17 +474,19 @@ if (registrarMode) {
   document.title = 'Student Registrar — IT Department';
   document.querySelector('#loginScreen h1').textContent = 'Student Registrar';
   document.querySelector('#loginScreen .login-box > p').textContent = 'Administrator employee access only';
+  const employeeField = document.querySelector('#loginUser');
+  const employeeLabel = document.querySelector('#loginScreen .login-field label');
+  if (employeeField) employeeField.placeholder = 'Enter username';
+  if (employeeLabel) employeeLabel.textContent = 'Username';
   document.querySelector('#dashboard .brand h1').textContent = 'Student Registrar';
   document.querySelector('#dashboard .brand p').textContent = 'IT Department · Student Records';
   document.querySelector('#dashboard .admin-badge').textContent = '🔒 Registrar';
-  document.getElementById('tabEmployees').hidden = true;
-  document.getElementById('tabStudents').textContent = 'Student Records';
   document.querySelector('#dashboard footer').textContent = 'Student Registrar · Authorized staff only';
 }
 
 let allStudents = [], filteredStudents = [], currentPage = 1, searchTimer = null;
-let allEmployees = [], filteredEmployees = [];
-let resetTargetId = null;
+let enrollmentSearchTimer = null, enrollmentOffset = 0, enrollmentTotal = 0, enrollmentRequestId = 0;
+const ENROLLMENT_PAGE_SIZE = 25;
 
 function escapeHTML(value) {
   return String(value ?? '').replace(/[&<>"']/g, character => ({
@@ -513,6 +520,12 @@ async function doLogin() {
     });
     sessionStorage.setItem('adminToken', result.token);
     document.getElementById('loginPass').value = '';
+
+    if (registrarMode) {
+      window.location.href = '/dashboard';
+      return;
+    }
+
     document.getElementById('loginScreen').style.display = 'none';
     document.getElementById('dashboard').style.display = 'block';
     await loadStudents();
@@ -533,16 +546,104 @@ function doLogout() {
   document.getElementById('loginUser').value = '';
   document.getElementById('loginPass').value = '';
   document.getElementById('loginError').classList.remove('show');
-  allStudents = []; filteredStudents = []; allEmployees = []; filteredEmployees = [];
+  allStudents = []; filteredStudents = [];
+  enrollmentRequestId++;
+  enrollmentOffset = 0;
+  enrollmentTotal = 0;
+  document.getElementById('submissionBody').innerHTML = '<tr class="empty-row"><td colspan="4">Open Enrollment Tracker to load submissions.</td></tr>';
+  document.getElementById('submissionCount').textContent = 'No submissions loaded.';
+  switchTab('students');
 }
 
-// ── TABS ──
+function escHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
+}
+function showEmployees() {
+  document.querySelector('main').style.display = 'none';
+  document.getElementById('employeesPanel').style.display = 'block';
+  document.getElementById('tabStudents').classList.remove('active');
+  document.getElementById('tabEnrollmentSubmissions').classList.remove('active');
+  document.getElementById('tabEmployees').classList.add('active');
+  loadEmployees();
+}
+function hideEmployees() {
+  document.querySelector('main').style.display = '';
+  document.getElementById('employeesPanel').style.display = 'none';
+  document.getElementById('tabEmployees').classList.remove('active');
+}
+document.getElementById('tabStudents').addEventListener('click', hideEmployees);
+document.getElementById('tabEnrollmentSubmissions').addEventListener('click', hideEmployees);
+
+function empMessage(text, ok) {
+  const el = document.getElementById('empMsg');
+  el.style.color = ok ? '#7dcc9f' : '#e08a8a';
+  el.textContent = text;
+}
+async function loadEmployees() {
+  const box = document.getElementById('empList');
+  box.textContent = 'Loading employees...';
+  try {
+    const data = await hubRequest('/hub/admin/employees');
+    const rows = Array.isArray(data) ? data : (data.employees || []);
+    if (!rows.length) { box.textContent = 'No employees yet.'; return; }
+    box.innerHTML = '<table class="data-table"><thead><tr><th>Employee ID</th><th>Name</th><th>Role</th><th>Password set</th><th>Actions</th></tr></thead><tbody>' +
+      rows.map(r => `<tr>
+        <td class="mono">${escHtml(r.employee_id)}</td>
+        <td>${escHtml(r.full_name)}</td>
+        <td>${escHtml(r.role)}</td>
+        <td>${r.has_password ? 'Yes' : 'No'}</td>
+        <td>
+          <button class="btn-ghost" onclick="resetEmpPassword('${escHtml(r.employee_id)}')">Reset password</button>
+          <button class="btn-ghost" onclick="deleteEmployee('${escHtml(r.employee_id)}')">Delete</button>
+        </td></tr>`).join('') + '</tbody></table>';
+  } catch (err) {
+    box.textContent = 'Could not load employees: ' + err.message;
+  }
+}
+document.getElementById('empForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = {
+    employee_id: document.getElementById('empId').value.trim(),
+    full_name: document.getElementById('empName').value.trim(),
+    role: document.getElementById('empRole').value,
+    password: document.getElementById('empPass').value
+  };
+  try {
+    await hubRequest('/hub/admin/employees', { method: 'POST', body: JSON.stringify(body) });
+    e.target.reset();
+    empMessage('Employee added: ' + body.employee_id, true);
+    loadEmployees();
+  } catch (err) {
+    empMessage('Could not add employee: ' + err.message, false);
+  }
+});
+async function resetEmpPassword(id) {
+  const pw = prompt('New password for ' + id + ' (at least 8 characters):');
+  if (!pw) return;
+  try {
+    await hubRequest(`/hub/admin/employees/${encodeURIComponent(id)}/password`, { method: 'POST', body: JSON.stringify({ password: pw }) });
+    empMessage('Password updated for ' + id, true);
+  } catch (err) {
+    empMessage('Could not reset password: ' + err.message, false);
+  }
+}
+async function deleteEmployee(id) {
+  if (!confirm('Delete employee ' + id + '?')) return;
+  try {
+    await hubRequest(`/hub/admin/employees/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    empMessage('Deleted ' + id, true);
+    loadEmployees();
+  } catch (err) {
+    empMessage('Could not delete: ' + err.message, false);
+  }
+}
 function switchTab(tab) {
-  document.getElementById('tabStudents').classList.toggle('active', tab === 'students');
-  document.getElementById('tabEmployees').classList.toggle('active', tab === 'employees');
-  document.getElementById('studentsTab').style.display = tab === 'students' ? 'block' : 'none';
-  document.getElementById('employeesTab').style.display = tab === 'employees' ? 'block' : 'none';
-  if (tab === 'employees' && allEmployees.length === 0) loadEmployees();
+  const isStudents = tab === 'students';
+  document.getElementById('tabStudents').classList.toggle('active', isStudents);
+  document.getElementById('tabEnrollmentSubmissions').classList.toggle('active', !isStudents);
+  document.getElementById('studentsTab').style.display = isStudents ? 'block' : 'none';
+  document.getElementById('enrollmentSubmissionsTab').style.display = isStudents ? 'none' : 'block';
+  if (!isStudents) loadEnrollmentSubmissions();
 }
 
 // ── STUDENTS ──
@@ -556,6 +657,65 @@ async function loadStudents() {
     document.getElementById('studentBody').innerHTML = `<tr class="empty-row"><td colspan="6">${escapeHTML(err.message)}</td></tr>`;
   }
 }
+
+async function loadEnrollmentSubmissions() {
+  const tbody = document.getElementById('submissionBody');
+  const requestId = ++enrollmentRequestId;
+  tbody.innerHTML = '<tr class="empty-row"><td colspan="4">Loading submissions…</td></tr>';
+  const query = document.getElementById('submissionSearchInput').value.trim();
+  const params = new URLSearchParams({ q: query, limit: String(ENROLLMENT_PAGE_SIZE), offset: String(enrollmentOffset) });
+  try {
+    const data = await hubRequest(`/hub/admin/enrollment-submissions?${params}`);
+    if (requestId !== enrollmentRequestId) return;
+    if (!Array.isArray(data.items)) throw new Error('Hub returned an invalid submissions list');
+    enrollmentTotal = Number(data.total) || 0;
+    document.getElementById('submissionCount').textContent = `${enrollmentTotal} submission${enrollmentTotal === 1 ? '' : 's'}`;
+    if (data.items.length === 0) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="4">No enrollment submissions found.</td></tr>';
+    } else {
+      tbody.innerHTML = data.items.map(item => {
+        const date = new Date(item.submitted_at);
+        const submittedAt = Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
+        return `<tr>
+          <td>${escapeHTML(submittedAt)}</td>
+          <td>${escapeHTML(item.full_name)}</td>
+          <td class="mono">${escapeHTML(item.student_id || '—')}</td>
+          <td>${escapeHTML(item.email || '—')}</td>
+        </tr>`;
+      }).join('');
+    }
+    renderSubmissionPagination();
+  } catch (err) {
+    if (requestId !== enrollmentRequestId) return;
+    enrollmentTotal = 0;
+    document.getElementById('submissionCount').textContent = 'Could not load submissions.';
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="4">${escapeHTML(err.message)}</td></tr>`;
+    document.getElementById('submissionPagination').innerHTML = '';
+  }
+}
+
+function renderSubmissionPagination() {
+  const pagination = document.getElementById('submissionPagination');
+  const page = Math.floor(enrollmentOffset / ENROLLMENT_PAGE_SIZE) + 1;
+  const pages = Math.max(1, Math.ceil(enrollmentTotal / ENROLLMENT_PAGE_SIZE));
+  pagination.innerHTML = `
+    <button class="page-btn" type="button" ${enrollmentOffset === 0 ? 'disabled' : ''} onclick="changeSubmissionPage(-1)">Previous</button>
+    <span class="page-info">${page} of ${pages}</span>
+    <button class="page-btn" type="button" ${enrollmentOffset + ENROLLMENT_PAGE_SIZE >= enrollmentTotal ? 'disabled' : ''} onclick="changeSubmissionPage(1)">Next</button>`;
+}
+
+function changeSubmissionPage(direction) {
+  enrollmentOffset = Math.max(0, enrollmentOffset + direction * ENROLLMENT_PAGE_SIZE);
+  loadEnrollmentSubmissions();
+}
+
+document.getElementById('submissionSearchInput').addEventListener('input', () => {
+  clearTimeout(enrollmentSearchTimer);
+  enrollmentSearchTimer = setTimeout(() => {
+    enrollmentOffset = 0;
+    loadEnrollmentSubmissions();
+  }, 250);
+});
 
 function openAddStudent() {
   document.getElementById('studentFormError').classList.remove('show');
@@ -714,138 +874,6 @@ async function openDetail(id, name) {
 
 function closeDetail() { document.getElementById('detailModal').classList.remove('open'); }
 document.getElementById('detailModal').addEventListener('click', e => { if (e.target === document.getElementById('detailModal')) closeDetail(); });
-
-// ── EMPLOYEES ──
-async function loadEmployees() {
-  try {
-    allEmployees = await hubRequest('/hub/admin/employees');
-    if (!Array.isArray(allEmployees)) throw new Error('Student Records returned an invalid employee list');
-    updateEmpStats();
-    renderEmployees();
-  } catch (err) {
-    document.getElementById('employeeBody').innerHTML = `<tr class="empty-row"><td colspan="5">${escapeHTML(err.message)}</td></tr>`;
-  }
-}
-
-function updateEmpStats() {
-  document.getElementById('statEmpTotal').textContent = allEmployees.length;
-  document.getElementById('statEmpAdmin').textContent = allEmployees.filter(e => e.role === 'admin').length;
-  document.getElementById('statEmpStaff').textContent = allEmployees.filter(e => e.role === 'staff').length;
-}
-
-function renderEmployees() {
-  const q = document.getElementById('empSearchInput').value.trim().toLowerCase();
-  filteredEmployees = allEmployees.filter(e =>
-    !q || String(e.full_name || '').toLowerCase().includes(q) || String(e.employee_id || '').toLowerCase().includes(q)
-  );
-  const tbody = document.getElementById('employeeBody');
-  if (filteredEmployees.length === 0) {
-    tbody.innerHTML = '<tr class="empty-row"><td colspan="5">No employees found.</td></tr>';
-    return;
-  }
-  tbody.innerHTML = filteredEmployees.map(e => `
-    <tr>
-      <td class="mono">${escapeHTML(e.employee_id)}</td>
-      <td>${escapeHTML(e.full_name)}</td>
-      <td><span class="badge ${e.role === 'admin' ? 'admin' : 'staff'}">${escapeHTML(e.role)}</span></td>
-      <td>${e.has_password ? '<span style="color:var(--up-green)">&#10003; Set</span>' : '<span style="color:var(--down-red)">&#10007; Not set</span>'}</td>
-      <td>
-        <button class="view-btn" data-action="reset-password" data-employee-id="${escapeHTML(e.employee_id)}">Reset Password</button>
-        <button class="del-btn" data-action="delete-employee" data-employee-id="${escapeHTML(e.employee_id)}">Delete</button>
-      </td>
-    </tr>`).join('');
-}
-
-document.getElementById('employeeBody').addEventListener('click', event => {
-  const button = event.target.closest('[data-action]');
-  if (!button) return;
-  const employee = allEmployees.find(item => String(item.employee_id) === button.dataset.employeeId);
-  if (!employee) return;
-  if (button.dataset.action === 'reset-password') openResetPassword(employee.employee_id, employee.full_name);
-  if (button.dataset.action === 'delete-employee') deleteEmployee(employee.employee_id, employee.full_name);
-});
-
-document.getElementById('empSearchInput').addEventListener('input', renderEmployees);
-
-function openAddEmployee() {
-  document.getElementById('empModalTitle').textContent = 'Add Employee';
-  document.getElementById('empModalSub').textContent = 'Fill in the details to add a new employee.';
-  document.getElementById('empId').value = '';
-  document.getElementById('empId').disabled = false;
-  document.getElementById('empName').value = '';
-  document.getElementById('empRole').value = 'staff';
-  document.getElementById('empPassword').value = '';
-  document.getElementById('empFormError').classList.remove('show');
-  document.getElementById('empModal').classList.add('open');
-}
-
-function closeEmpModal() { document.getElementById('empModal').classList.remove('open'); }
-
-async function saveEmployee() {
-  const id = document.getElementById('empId').value.trim();
-  const name = document.getElementById('empName').value.trim();
-  const role = document.getElementById('empRole').value;
-  const pw = document.getElementById('empPassword').value;
-  const errDiv = document.getElementById('empFormError');
-
-  if (!id || !name || !pw) { errDiv.textContent = 'All fields are required.'; errDiv.classList.add('show'); return; }
-  if (pw.length < 8) { errDiv.textContent = 'Password must be at least 8 characters.'; errDiv.classList.add('show'); return; }
-
-  const btn = document.getElementById('empSaveBtn');
-  btn.disabled = true; btn.textContent = 'Saving…';
-
-  try {
-    await hubRequest('/hub/admin/employees', {
-      method: 'POST',
-      body: JSON.stringify({ employee_id: id, full_name: name, role, password: pw })
-    });
-
-    closeEmpModal();
-    allEmployees = [];
-    await loadEmployees();
-  } catch (err) {
-    errDiv.textContent = err.message; errDiv.classList.add('show');
-  } finally {
-    btn.disabled = false; btn.textContent = 'Save';
-  }
-}
-
-async function deleteEmployee(id, name) {
-  if (!confirm(`Delete employee ${name} (${id})? This cannot be undone.`)) return;
-  try {
-    await hubRequest(`/hub/admin/employees/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    allEmployees = [];
-    await loadEmployees();
-  } catch (err) {
-    alert('Delete failed: ' + err.message);
-  }
-}
-
-function openResetPassword(id, name) {
-  resetTargetId = id;
-  document.getElementById('resetModalSub').textContent = `Reset password for ${name} (${id})`;
-  document.getElementById('resetPassword').value = '';
-  document.getElementById('resetFormError').classList.remove('show');
-  document.getElementById('resetModal').classList.add('open');
-}
-
-function closeResetModal() { document.getElementById('resetModal').classList.remove('open'); }
-
-async function doResetPassword() {
-  const pw = document.getElementById('resetPassword').value;
-  const errDiv = document.getElementById('resetFormError');
-  if (!pw || pw.length < 8) { errDiv.textContent = 'Password must be at least 8 characters.'; errDiv.classList.add('show'); return; }
-  try {
-    await hubRequest(`/hub/admin/employees/${encodeURIComponent(resetTargetId)}/password`, {
-      method: 'POST',
-      body: JSON.stringify({ password: pw })
-    });
-    closeResetModal();
-    alert('Password reset successfully!');
-  } catch (err) {
-    errDiv.textContent = err.message; errDiv.classList.add('show');
-  }
-}
 
 // ── EXPORT ──
 function exportExcel() {
