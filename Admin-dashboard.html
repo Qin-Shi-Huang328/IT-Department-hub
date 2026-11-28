@@ -471,17 +471,17 @@ const PAGE_SIZE = 10;
 const registrarMode = window.location.pathname.replace(/\/$/, '') === '/registrar';
 
 if (registrarMode) {
-  document.title = 'Student Registrar — IT Department';
-  document.querySelector('#loginScreen h1').textContent = 'Student Registrar';
+  document.title = 'IT Department';
+  document.querySelector('#loginScreen h1').textContent = 'IT Department';
   document.querySelector('#loginScreen .login-box > p').textContent = 'Administrator employee access only';
   const employeeField = document.querySelector('#loginUser');
   const employeeLabel = document.querySelector('#loginScreen .login-field label');
   if (employeeField) employeeField.placeholder = 'Enter username';
   if (employeeLabel) employeeLabel.textContent = 'Username';
-  document.querySelector('#dashboard .brand h1').textContent = 'Student Registrar';
+  document.querySelector('#dashboard .brand h1').textContent = 'IT Department';
   document.querySelector('#dashboard .brand p').textContent = 'IT Department · Student Records';
   document.querySelector('#dashboard .admin-badge').textContent = '🔒 Registrar';
-  document.querySelector('#dashboard footer').textContent = 'Student Registrar · Authorized staff only';
+  document.querySelector('#dashboard footer').textContent = 'IT Department · Authorized staff only';
 }
 
 let allStudents = [], filteredStudents = [], currentPage = 1, searchTimer = null;
