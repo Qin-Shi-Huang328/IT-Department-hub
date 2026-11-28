@@ -1,4 +1,4 @@
-require('dotenv').config();
+﻿require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const crypto = require('crypto');
@@ -466,8 +466,6 @@ app.get('/student-login', (req, res) => res.redirect(302, '/admin'));
 app.get('/it-dashboard', (req, res) => res.sendFile(require('path').join(__dirname, 'Admin-dashboard.html')));
 app.get('/admin', (req, res) => res.sendFile(require('path').join(__dirname, 'Admin-dashboard.html')));
 app.get('/registrar', (req, res) => res.sendFile(require('path').join(__dirname, 'Admin-dashboard.html')));
-app.get('/portal', (req, res) => res.sendFile(require('path').join(__dirname, 'portal.html')));
-app.get('/enrollment-form', (req, res) => res.sendFile(require('path').join(__dirname, 'enrollment-form.html')));
 app.get('/status', (req, res) => res.sendFile(require('path').join(__dirname, 'hub-ui.html')));
 
 app.get('/', (req, res) => {
