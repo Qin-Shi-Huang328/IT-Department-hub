@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -244,8 +244,7 @@ main { max-width: 1060px; margin: 0 auto; padding: 28px 20px 80px; }
       <p>Access your records or staff dashboard.</p>
       <div class="login-tabs">
         <button class="login-tab active" id="tabStudent" onclick="switchTab('student')">Student</button>
-        <button class="login-tab" id="tabEmployee" onclick="switchTab('employee')">Employee</button>
-      </div>
+              </div>
 
       <!-- Student fields -->
       <div id="studentFields">
@@ -260,22 +259,7 @@ main { max-width: 1060px; margin: 0 auto; padding: 28px 20px 80px; }
         <button class="btn-primary" id="loginBtn" onclick="doLogin()">Sign In as Student</button>
       </div>
 
-      <!-- Employee fields -->
-      <div id="employeeFields" style="display:none;">
-        <div class="login-field">
-          <label>Employee ID</label>
-          <input type="text" id="loginEmpId" placeholder="e.g. EMP-001" autocomplete="off" onkeydown="if(event.key==='Enter')doStaffLogin()">
-        </div>
-        <div class="login-field">
-          <label>Password</label>
-          <input type="password" id="loginEmpPass" placeholder="Enter your password" onkeydown="if(event.key==='Enter')doStaffLogin()">
-        </div>
-        <button class="btn-primary" id="loginEmpBtn" onclick="doStaffLogin()">Sign In as Employee</button>
       </div>
-
-      <div class="login-error" id="loginError"></div>
-    </div>
-  </div>
 
   <!-- Student dashboard -->
   <div id="dashView" style="display:none;">
@@ -302,6 +286,7 @@ main { max-width: 1060px; margin: 0 auto; padding: 28px 20px 80px; }
 
 <script>
 const HUB = 'https://it-department-hub.onrender.com';
+if (sessionStorage.getItem('hubRole') === 'employee') sessionStorage.clear();
 let currentTab = 'student';
 
 function escapeHTML(value) {
