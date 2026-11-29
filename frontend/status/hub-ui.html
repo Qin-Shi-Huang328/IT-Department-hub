@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Admin Hub — Group 3</title>
+<style>
+  :root {
+    --navy: #0a1a2f;
+    --navy-light: #12233d;
+    --navy-lighter: #1a2f4d;
+    --gold: #c9a227;
+    --gold-light: #e0c158;
+    --cream: #f4efe2;
+    --text-muted: #9aa8bd;
+    --up-green: #3ecf6e;
+    --down-red: #e0524f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Georgia, 'Times New Roman', serif;
+    background: var(--navy);
+    color: var(--cream);
+    min-height: 100vh;
+    padding: 32px 16px;
+  }
+  header {
+    text-align: center;
+    margin-bottom: 32px;
+    border-bottom: 2px solid var(--gold);
+    padding-bottom: 16px;
+  }
+  header h1 { color: var(--gold-light); letter-spacing: 2px; margin: 0 0 4px; font-size: 28px; }
+  header p { color: var(--text-muted); margin: 0; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; }
+  .container { max-width: 900px; margin: 0 auto; }
+  .card {
+    background: var(--navy-light);
+    border: 1px solid var(--gold);
+    border-radius: 6px;
+    padding: 20px 24px;
+    margin-bottom: 24px;
+  }
+  .card h2 {
+    color: var(--gold-light);
+    font-size: 18px;
+    margin: 0 0 16px;
+    letter-spacing: 1px;
+    border-bottom: 1px solid var(--navy-lighter);
+    padding-bottom: 8px;
+  }
+
+  /* System row — clickable */
+  .system-row {
+    border-bottom: 1px solid var(--navy-lighter);
+    overflow: hidden;
+  }
+  .system-row:last-child { border-bottom: none; }
+  .system-row-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    cursor: pointer;
+    user-select: none;
+  }
+  .system-row-top:hover { opacity: 0.85; }
+  .system-name-wrap { display: flex; align-items: center; gap: 10px; }
+  .system-name { font-size: 15px; }
+  .chevron {
+    font-size: 11px;
+    color: var(--text-muted);
+    transition: transform 0.2s ease;
+    display: inline-block;
+  }
+  .system-row.open .chevron { transform: rotate(180deg); }
+  .status-right { display: flex; align-items: center; gap: 8px; }
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .status-pill.up { background: rgba(62,207,110,0.15); color: var(--up-green); }
+  .status-pill.down { background: rgba(224,82,79,0.15); color: var(--down-red); }
+  .status-pill.not-configured { background: rgba(154,168,189,0.15); color: var(--text-muted); }
+  .status-pill.checking { background: rgba(154,168,189,0.15); color: var(--text-muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .response-time { font-size: 12px; color: var(--text-muted); }
+
+  /* Expandable detail panel */
+  .system-detail {
+    display: none;
+    padding: 14px 0 18px;
+    border-top: 1px dashed var(--navy-lighter);
+  }
+  .system-row.open .system-detail { display: block; }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 160px 1fr;
+    row-gap: 10px;
+    column-gap: 12px;
+    margin-bottom: 12px;
+  }
+  .detail-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .detail-value { font-size: 14px; color: var(--cream); }
+  .detail-value.green { color: var(--up-green); }
+  .detail-value.red { color: var(--down-red); }
+  .detail-value.muted { color: var(--text-muted); }
+
+  .error-box {
+    margin-top: 10px;
+    padding: 10px 14px;
+    background: rgba(224,82,79,0.08);
+    border-left: 3px solid var(--down-red);
+    border-radius: 3px;
+    font-size: 12px;
+    color: var(--down-red);
+    font-family: 'Courier New', monospace;
+    line-height: 1.6;
+  }
+  .healthy-box {
+    margin-top: 10px;
+    padding: 10px 14px;
+    background: rgba(62,207,110,0.07);
+    border-left: 3px solid var(--up-green);
+    border-radius: 3px;
+    font-size: 13px;
+    color: var(--up-green);
+  }
+  .pending-box {
+    margin-top: 10px;
+    padding: 10px 14px;
+    background: rgba(154,168,189,0.07);
+    border-left: 3px solid var(--text-muted);
+    border-radius: 3px;
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+
+  .refresh-btn {
+    background: var(--navy-lighter);
+    color: var(--gold-light);
+    border: 1px solid var(--gold);
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    letter-spacing: 0.5px;
+  }
+  .refresh-btn:hover { background: var(--gold); color: var(--navy); }
+  .refresh-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .readonly-badge {
+    display: inline-block;
+    background: var(--navy-lighter);
+    color: var(--gold-light);
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    margin-left: 10px;
+  }
+  .empty-state { color: var(--text-muted); font-size: 14px; padding: 12px 0; }
+  .error-state { color: var(--down-red); font-size: 14px; padding: 12px 0; }
+  .last-updated {
+    font-size: 11px;
+    color: var(--text-muted);
+    text-align: right;
+    margin-top: 12px;
+  }
+  footer {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 12px;
+    margin-top: 30px;
+    letter-spacing: 0.5px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Admin Hub</h1>
+  <p>Group 3 &middot; Read-Only Status Monitor</p>
+</header>
+
+<div class="container">
+  <div class="card">
+    <h2>System Status <span class="readonly-badge">Live</span></h2>
+    <div id="statusList">
+      <div class="empty-state">Checking systems...</div>
+    </div>
+    <div class="last-updated" id="lastUpdated"></div>
+    <div style="margin-top: 12px; text-align: right;">
+      <button class="refresh-btn" id="refreshBtn" onclick="checkStatus()">Refresh Status</button>
+    </div>
+  </div>
+</div>
+
+<footer>Admin Hub — Group 3 &middot; Data view only, no editing permitted here</footer>
+
+<script>
+  const HUB_BASE_URL = 'https://it-department-hub.onrender.com';
+  const statusList = document.getElementById('statusList');
+  const refreshBtn = document.getElementById('refreshBtn');
+  const lastUpdated = document.getElementById('lastUpdated');
+
+  function escapeHTML(value) {
+    return String(value ?? '').replace(/[&<>"']/g, character => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]);
+  }
+
+  // Track which rows are open so they stay open after a refresh
+  const openRows = new Set();
+
+  async function checkStatus() {
+    refreshBtn.disabled = true;
+    try {
+      const res = await fetch(`${HUB_BASE_URL}/hub/status`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `Hub returned HTTP ${res.status}`);
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Hub returned an invalid status response');
+      const entries = Object.entries(data);
+      const now = new Date();
+
+      if (entries.length === 0) {
+        statusList.innerHTML = '<div class="empty-state">No systems registered yet.</div>';
+        return;
+      }
+
+      statusList.innerHTML = entries.map(([key, sys]) => {
+        const isUp = sys.status === 'up';
+        const isPending = sys.status === 'not-configured';
+        const isOpen = openRows.has(key);
+
+        let detailContent;
+        if (isUp) {
+          detailContent = `
+            <div class="detail-grid">
+              <div class="detail-label">Status</div>
+              <div class="detail-value green">&#10003; Healthy — system is running normally</div>
+              <div class="detail-label">Response Time</div>
+              <div class="detail-value">${sys.responseTimeMs} ms</div>
+              <div class="detail-label">Last Checked</div>
+              <div class="detail-value">${now.toLocaleTimeString()}</div>
+            </div>
+            <div class="healthy-box">&#10003; All systems operational. No issues detected.</div>
+          `;
+        } else if (isPending) {
+          detailContent = `
+            <div class="detail-grid">
+              <div class="detail-label">Status</div>
+              <div class="detail-value muted">Waiting for this group to connect</div>
+              <div class="detail-label">Response Time</div>
+              <div class="detail-value muted">&mdash;</div>
+              <div class="detail-label">Last Checked</div>
+              <div class="detail-value">${now.toLocaleTimeString()}</div>
+            </div>
+            <div class="pending-box">
+              This group has not given Group 3 its server address yet, so nothing is broken.
+              Once the address is registered in the Hub, this row will start showing UP or DOWN.
+            </div>
+          `;
+        } else {
+          detailContent = `
+            <div class="detail-grid">
+              <div class="detail-label">Status</div>
+              <div class="detail-value red">&#9888; Down — system is not responding</div>
+              <div class="detail-label">Response Time</div>
+              <div class="detail-value">${sys.responseTimeMs !== undefined ? sys.responseTimeMs + ' ms' : '—'}</div>
+              <div class="detail-label">Last Checked</div>
+              <div class="detail-value">${now.toLocaleTimeString()}</div>
+            </div>
+            <div class="error-box">
+              <strong>Reason:</strong> ${escapeHTML(sys.error || 'No response from system — it may be sleeping (Render free tier) or its database has paused (Supabase free tier).')}<br><br>
+              <strong>What to do:</strong><br>
+              &bull; If this just started: wait 30&ndash;60 seconds and refresh — Render services sleep after 15 min idle and take time to wake up.<br>
+              &bull; If it stays red: check if the system's Supabase project has auto-paused at supabase.com/dashboard and resume it.<br>
+              &bull; If still down: contact that group's maintainer.
+            </div>
+          `;
+        }
+
+        return `
+          <div class="system-row ${isOpen ? 'open' : ''}" data-key="${escapeHTML(key)}">
+            <div class="system-row-top" onclick="toggleRow('${escapeHTML(key)}')">
+              <div class="system-name-wrap">
+                <span class="chevron">&#9660;</span>
+                <span class="system-name">${escapeHTML(sys.name || key)}</span>
+              </div>
+              <div class="status-right">
+                <span class="status-pill ${['up', 'down', 'not-configured'].includes(sys.status) ? sys.status : 'down'}">
+                  <span class="dot"></span>${escapeHTML(sys.status || 'unknown')}
+                </span>
+                ${isUp ? `<span class="response-time">${sys.responseTimeMs} ms</span>` : ''}
+              </div>
+            </div>
+            <div class="system-detail">${detailContent}</div>
+          </div>
+        `;
+      }).join('');
+
+      lastUpdated.textContent = `Last updated: ${now.toLocaleTimeString()}`;
+
+    } catch (err) {
+      const message = document.createElement('div');
+      message.className = 'error-state';
+      message.textContent = `Could not reach the Admin Hub: ${err.message}`;
+      statusList.replaceChildren(message);
+    } finally {
+      refreshBtn.disabled = false;
+    }
+  }
+
+  function toggleRow(key) {
+    const row = document.querySelector(`.system-row[data-key="${key}"]`);
+    if (!row) return;
+    if (openRows.has(key)) {
+      openRows.delete(key);
+      row.classList.remove('open');
+    } else {
+      openRows.add(key);
+      row.classList.add('open');
+    }
+  }
+
+  checkStatus();
+  setInterval(checkStatus, 30000);
+</script>
+
+</body>
+</html>

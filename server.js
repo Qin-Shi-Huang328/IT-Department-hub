@@ -463,10 +463,10 @@ async function proxySystemRequest(res, systemKey, path, options = {}) {
 
 app.get('/dashboard', (req, res) => res.redirect(302, '/it-dashboard'));
 app.get('/student-login', (req, res) => res.redirect(302, '/admin'));
-app.get('/it-dashboard', (req, res) => res.sendFile(require('path').join(__dirname, 'Admin-dashboard.html')));
-app.get('/admin', (req, res) => res.sendFile(require('path').join(__dirname, 'Admin-dashboard.html')));
-app.get('/registrar', (req, res) => res.sendFile(require('path').join(__dirname, 'Admin-dashboard.html')));
-app.get('/status', (req, res) => res.sendFile(require('path').join(__dirname, 'hub-ui.html')));
+app.get('/it-dashboard', (req, res) => res.sendFile(require('path').join(__dirname, 'frontend', 'it-dashboard', 'Admin-dashboard.html')));
+app.get('/admin', (req, res) => res.sendFile(require('path').join(__dirname, 'frontend', 'it-dashboard', 'Admin-dashboard.html')));
+app.get('/registrar', (req, res) => res.sendFile(require('path').join(__dirname, 'frontend', 'it-dashboard', 'Admin-dashboard.html')));
+app.get('/status', (req, res) => res.sendFile(require('path').join(__dirname, 'frontend', 'status', 'hub-ui.html')));
 
 app.get('/', (req, res) => {
   return res.redirect(302, '/portal');
